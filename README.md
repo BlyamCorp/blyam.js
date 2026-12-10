@@ -1,5 +1,7 @@
 # blyam.js
 
+[![npm](https://img.shields.io/npm/v/@blyamcorp/blyam.js)](https://www.npmjs.com/package/@blyamcorp/blyam.js)
+
 SDK для Bot API Blyam. Работает в Node.js 22.15+ с ES-модулями и включает типы TypeScript.
 
 ## Запуск примера
