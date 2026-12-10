@@ -1,0 +1,33 @@
+{
+  "name": "blyam.js",
+  "version": "0.1.0",
+  "description": "JavaScript and TypeScript SDK for the Blyam Bot API",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "examples/ping.mjs"
+  ],
+  "engines": {
+    "node": ">=22.15.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BlyamCorp/blyam.js.git"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3",
+    "ws": "8.23.2"
+  }
+}
