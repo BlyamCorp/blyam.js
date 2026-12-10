@@ -1,4 +1,4 @@
-import { BlyamClient } from 'blyam.js';
+import { BlyamClient } from '@blyamcorp/blyam.js';
 
 const bot = new BlyamClient({
   token: process.env.BLYAM_BOT_TOKEN,

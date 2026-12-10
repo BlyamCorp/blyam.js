@@ -3,7 +3,7 @@ export type Permission =
   | 'MODERATE_MEMBERS' | 'SEND_MESSAGES' | 'ADD_REACTIONS' | 'MENTION_EVERYONE'
   | 'MANAGE_MESSAGES' | 'CONNECT' | 'SPEAK' | 'STREAM' | 'MUTE_MEMBERS'
   | 'DEAFEN_MEMBERS' | 'MOVE_MEMBERS' | 'MANAGE_CHANNELS' | 'MANAGE_WEBHOOKS'
-  | 'MANAGE_EMOJIS' | 'MANAGE_ROLES' | 'KICK_MEMBERS' | 'BAN_MEMBERS' | 'MANAGE_SERVER';
+  | 'MANAGE_EMOJIS' | 'MANAGE_ROLES' | 'KICK_MEMBERS' | 'BAN_MEMBERS' | 'MANAGE_SERVER' | 'VIEW_AUDIT_LOG';
 
 export interface Server {
   id: string;
@@ -167,8 +167,39 @@ export interface ApplicationAuditEntry {
   created_at: string;
 }
 
+export interface ServerAuditQuery {
+  before?: string;
+  limit?: number;
+  action?: string;
+  actor_id?: string;
+}
+
+interface AuditUser {
+  id: string;
+  username: string | null;
+  display_name: string;
+  avatar_url?: string | null;
+}
+
+export interface ServerAuditEntry {
+  id: string;
+  action: string;
+  actor: AuditUser | null;
+  target_type: string | null;
+  target_id: string | null;
+  target_name: string | null;
+  target_user: AuditUser | null;
+  changes: { key: string; old_value: unknown; new_value: unknown }[];
+  details: Record<string, unknown> | null;
+  reason: string | null;
+  created_at: string;
+}
+
 export type InteractionInput = { client_nonce?: string } & (
-  | { type: 'COMMAND'; command_id: string; options?: Record<string, string | number | boolean> }
+  | ({ type: 'COMMAND'; command_id: string } & (
+    | { target_id?: never; options?: Record<string, string | number | boolean> }
+    | { target_id: string; options?: never }
+  ))
   | {
     type: 'AUTOCOMPLETE';
     command_id: string;

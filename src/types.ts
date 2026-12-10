@@ -66,10 +66,29 @@ export interface MessageContent {
   components?: Component[];
 }
 
+export interface PollInput {
+  options: string[];
+  duration_hours?: 1 | 4 | 8 | 24 | 72 | 168;
+  multiple?: boolean;
+}
+
+export interface PollResults {
+  options: { text: string; count: number }[];
+  revision: number;
+  voter_count: number;
+}
+
+export interface Poll extends PollResults {
+  closes_at: string;
+  multiple: boolean;
+  own_options: number[];
+}
+
 export interface MessageInput extends MessageContent {
   client_nonce?: string;
   attachment_ids?: string[];
   reply_to?: { message_id: string; mention_author?: boolean };
+  poll?: PollInput;
 }
 
 export interface Message {
@@ -99,6 +118,7 @@ export interface Message {
     edited_at: string | null;
   } | null;
   pinned?: boolean;
+  poll?: Poll | null;
 }
 
 export interface Choice {
@@ -115,14 +135,23 @@ export interface CommandOption {
   choices?: Choice[];
 }
 
-export interface CommandInput {
+export type CommandType = 'CHAT_INPUT' | 'MESSAGE' | 'USER';
+
+interface CommandFields {
   name: string;
-  description: string;
-  options?: CommandOption[];
   permissions?: string[];
 }
 
-export interface Command extends CommandInput {
+export type CommandInput = CommandFields & (
+  | { type?: 'CHAT_INPUT'; description: string; options?: CommandOption[] }
+  | { type: 'MESSAGE' | 'USER'; label: string; description?: string | null; options?: never[] }
+);
+
+export interface Command extends CommandFields {
+  type?: CommandType;
+  label?: string;
+  description: string | null;
+  options?: CommandOption[];
   id: string;
   application_id: string;
   scope_id: string;
@@ -148,6 +177,12 @@ export type InteractionCallback =
   | { type: 'AUTOCOMPLETE'; choices: Choice[] }
   | { type: 'MODAL'; modal: Modal };
 
+export interface FollowupInput {
+  client_nonce?: string;
+  ephemeral?: boolean;
+  message: Omit<MessageInput, 'client_nonce'>;
+}
+
 interface InteractionEventBase {
   id: string;
   application_id: string;
@@ -162,7 +197,7 @@ interface InteractionEventBase {
 }
 
 export type InteractionEvent = InteractionEventBase & (
-  | { type: 'COMMAND'; command: Command }
+  | { type: 'COMMAND'; command: Command; target_id?: string }
   | { type: 'AUTOCOMPLETE'; command: Command; focused: string }
   | { type: 'COMPONENT' | 'MODAL_SUBMIT'; custom_id: string; message_id?: string; parent_id?: string }
 );
@@ -171,7 +206,7 @@ export interface Interaction {
   id: string;
   application_id: string;
   channel_id: string;
-  type: InteractionEvent['type'];
+  type: InteractionEvent['type'] | 'FOLLOWUP';
   state: 'PENDING' | 'TIMED_OUT' | 'DEFERRED' | 'RESPONDED' | 'MODAL' | 'SUBMITTED';
   ephemeral: boolean;
   response?: unknown;
@@ -188,6 +223,8 @@ export interface GatewayEvents {
   MESSAGE_CREATE: { channel_id: string; server_id?: string; message: Message };
   MESSAGE_UPDATE: GatewayEvents['MESSAGE_CREATE'];
   MESSAGE_DELETE: { channel_id: string; message_id: string; server_id?: string };
+  MESSAGE_PIN_UPDATE: { channel_id: string; message_id: string; pinned: boolean; user_id: string };
+  MESSAGE_POLL_UPDATE: { channel_id: string; message_id: string; results: PollResults };
   MESSAGE_REACTION_ADD: { channel_id: string; message_id: string; user_id: string; emoji: string };
   MESSAGE_REACTION_REMOVE: GatewayEvents['MESSAGE_REACTION_ADD'];
   GUILD_MEMBER_ADD: { server_id: string; user_id: string };

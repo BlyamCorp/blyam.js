@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { WebSocketServer } from 'ws';
 import {
   BlyamApiError, BlyamApplications, BlyamClient, BlyamGateway, BlyamRest, BlyamUploadError, putAttachmentUpload,
-} from 'blyam.js';
+} from '@blyamcorp/blyam.js';
 
 async function serve(t, requestHandler) {
   const server = createServer(async (request, response) => {
@@ -191,6 +191,8 @@ test('named methods cover the Bot Platform HTTP routes with the correct credenti
   const botRoutes = [
     ['getMe', [], 'GET /users/@me'],
     ['getServer', ['s'], 'GET /servers/s'],
+    ['getServerAuditLog', ['s', { action: 'MEMBER_BAN', actor_id: 'u' }],
+      'GET /servers/s/audit-log?action=MEMBER_BAN&actor_id=u'],
     ['listChannels', ['s'], 'GET /servers/s/channels'],
     ['createChannel', ['s', { name: 'chat', type: 'TEXT' }], 'POST /servers/s/channels'],
     ['getChannel', ['c'], 'GET /channels/c'],
@@ -198,6 +200,9 @@ test('named methods cover the Bot Platform HTTP routes with the correct credenti
     ['deleteChannel', ['c'], 'DELETE /channels/c'],
     ['listMessages', ['c'], 'GET /channels/c/messages'],
     ['getMessage', ['c', 'm'], 'GET /channels/c/messages/m'],
+    ['listPins', ['c', { before: 'm', limit: 5 }], 'GET /channels/c/pins?before=m&limit=5'],
+    ['pinMessage', ['c', 'm'], 'PUT /channels/c/pins/m'],
+    ['unpinMessage', ['c', 'm'], 'DELETE /channels/c/pins/m'],
     ['sendMessage', ['c', { content: 'hello' }], 'POST /channels/c/messages'],
     ['editMessage', ['c', 'm', { content: 'updated' }], 'PATCH /channels/c/messages/m'],
     ['deleteMessage', ['c', 'm'], 'DELETE /channels/c/messages/m'],
@@ -223,6 +228,8 @@ test('named methods cover the Bot Platform HTTP routes with the correct credenti
     ['respondToInteraction', ['i', { type: 'DEFER' }], 'POST /interactions/i/response', { type: 'DEFER' }],
     ['editInteractionResponse', ['i', { content: 'edited' }], 'PATCH /interactions/i/response',
       { type: 'MESSAGE', message: { content: 'edited' } }],
+    ['createFollowup', ['i', { client_nonce: 'nonce', ephemeral: true, message: { content: 'Extra' } }],
+      'POST /interactions/i/followups', { client_nonce: 'nonce', ephemeral: true, message: { content: 'Extra' } }],
     ['initiateAttachmentUpload', ['c', { version: 2 }], 'POST /attachments/uploads?channel_id=c', { version: 2 }],
     ['completeAttachmentUpload', ['c', 't'], 'POST /attachments/uploads/complete?channel_id=c', { ticket: 't' }],
     ['abortAttachmentUpload', ['t'], 'POST /attachments/uploads/abort', { ticket: 't' }],
@@ -249,7 +256,7 @@ test('named methods cover the Bot Platform HTTP routes with the correct credenti
     ['listAudit', ['a', 2], 'GET /applications/a/audit?page=2'],
     ['listCommands', ['a', 's'], 'GET /applications/a/commands?server_id=s'],
     ['setCommands', ['a', []], 'PUT /applications/a/commands', []],
-    ['listChannelCommands', ['c'], 'GET /channels/c/commands'],
+    ['listChannelCommands', ['c', 'MESSAGE'], 'GET /channels/c/commands?type=MESSAGE'],
     ['invokeInteraction', ['c', { type: 'COMMAND', command_id: 'command', client_nonce: 'nonce' }],
       'POST /channels/c/interactions', { type: 'COMMAND', command_id: 'command', client_nonce: 'nonce' }],
     ['listInteractions', ['c'], 'GET /channels/c/interactions'],
@@ -331,6 +338,7 @@ test('all documented Bot Gateway dispatch names support individual subscriptions
   const { baseUrl, gateway } = await serve(t, (_request, response) => response.writeHead(404).end());
   const names = [
     'INTERACTION_CREATE', 'MESSAGE_CREATE', 'MESSAGE_UPDATE', 'MESSAGE_DELETE', 'MESSAGE_REACTION_ADD',
+    'MESSAGE_PIN_UPDATE', 'MESSAGE_POLL_UPDATE',
     'MESSAGE_REACTION_REMOVE', 'GUILD_MEMBER_ADD', 'GUILD_MEMBER_UPDATE', 'GUILD_MEMBER_REMOVE',
     'GUILD_ROLE_CREATE', 'GUILD_ROLE_UPDATE', 'GUILD_ROLE_DELETE', 'CHANNEL_CREATE', 'CHANNEL_UPDATE', 'CHANNEL_DELETE',
   ];
@@ -359,4 +367,22 @@ test('all documented Bot Gateway dispatch names support individual subscriptions
   client.start();
   await promise;
   assert.deepEqual(observed, names.map((name, index) => [name, index]));
+});
+
+test('polls and menu commands preserve their wire fields', async t => {
+  const seen = [];
+  const { baseUrl } = await serve(t, (request, response, body) => {
+    seen.push(body);
+    json(response, { items: [] });
+  });
+  const bot = new BlyamRest({ baseUrl, token: 'bot' });
+  const apps = new BlyamApplications({ baseUrl, accessToken: 'jwt' });
+  await bot.createPoll('c', 'Best time?', { options: ['Today', 'Tomorrow'], duration_hours: 24 }, 'poll-nonce');
+  await bot.setCommands([{ name: 'inspect', label: 'Inspect message', type: 'MESSAGE' }]);
+  await apps.invokeInteraction('c', { type: 'COMMAND', command_id: 'cmd', target_id: 'm', client_nonce: 'invoke-nonce' });
+  assert.deepEqual(seen, [
+    { content: 'Best time?', poll: { options: ['Today', 'Tomorrow'], duration_hours: 24 }, client_nonce: 'poll-nonce' },
+    [{ name: 'inspect', label: 'Inspect message', type: 'MESSAGE' }],
+    { type: 'COMMAND', command_id: 'cmd', target_id: 'm', client_nonce: 'invoke-nonce' },
+  ]);
 });

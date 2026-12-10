@@ -5,7 +5,7 @@ import type {
   InteractionInput, ServerApplication,
 } from './platform-types.js';
 import { RestTransport, segment } from './transport.js';
-import type { Command, CommandInput, Interaction } from './types.js';
+import type { Command, CommandInput, CommandType, Interaction } from './types.js';
 import { apiRootUrl, validateToken } from './url.js';
 
 export interface ApplicationsOptions {
@@ -119,8 +119,8 @@ export class BlyamApplications {
     return result.items;
   }
 
-  listChannelCommands(channelId: string): Promise<Command[]> {
-    return this.#transport.items(`/channels/${segment(channelId)}/commands`);
+  listChannelCommands(channelId: string, type?: CommandType): Promise<Command[]> {
+    return this.#transport.items(`/channels/${segment(channelId)}/commands`, { query: { type } });
   }
 
   invokeInteraction(channelId: string, interaction: InteractionInput): Promise<Interaction> {

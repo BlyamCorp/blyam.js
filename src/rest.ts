@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type {
-  Channel, CreateChannelInput, CreateRoleInput, Member, MemberTimeout, Role, Server,
+  Channel, CreateChannelInput, CreateRoleInput, Member, MemberTimeout, Role, Server, ServerAuditEntry, ServerAuditQuery,
   UpdateChannelInput, UpdateRoleInput,
 } from './platform-types.js';
 import type {
-  BotUser, Command, CommandInput, ConnectionOptions, Interaction, InteractionCallback,
-  Message, MessageContent, MessageInput, Page,
+  BotUser, Command, CommandInput, ConnectionOptions, FollowupInput, Interaction, InteractionCallback,
+  Message, MessageContent, MessageInput, Page, PollInput,
 } from './types.js';
 import { apiBaseUrl, validateToken } from './url.js';
 import { makeUploadRequest, putAttachmentUpload } from './uploads.js';
@@ -45,6 +45,10 @@ export class BlyamRest {
     return this.request('GET', serverPath(serverId));
   }
 
+  getServerAuditLog(serverId: string, query: ServerAuditQuery = {}): Promise<Page<ServerAuditEntry>> {
+    return this.request('GET', `${serverPath(serverId)}/audit-log`, { query: { ...query } });
+  }
+
   listChannels(serverId: string): Promise<Channel[]> {
     return this.#transport.items(`${serverPath(serverId)}/channels`);
   }
@@ -73,10 +77,26 @@ export class BlyamRest {
     return this.request('GET', `${messagesPath(channelId)}/${segment(messageId)}`);
   }
 
+  listPins(channelId: string, query: { before?: string; limit?: number } = {}): Promise<Page<Message> & { can_manage: boolean }> {
+    return this.request('GET', `/channels/${segment(channelId)}/pins`, { query });
+  }
+
+  pinMessage(channelId: string, messageId: string): Promise<void> {
+    return this.request('PUT', `/channels/${segment(channelId)}/pins/${segment(messageId)}`);
+  }
+
+  unpinMessage(channelId: string, messageId: string): Promise<void> {
+    return this.request('DELETE', `/channels/${segment(channelId)}/pins/${segment(messageId)}`);
+  }
+
   sendMessage(channelId: string, message: MessageInput): Promise<Message> {
     return this.request('POST', messagesPath(channelId), {
       body: { ...message, client_nonce: message.client_nonce ?? randomUUID() },
     });
+  }
+
+  createPoll(channelId: string, content: string, poll: PollInput, clientNonce?: string): Promise<Message> {
+    return this.sendMessage(channelId, { content, poll, client_nonce: clientNonce });
   }
 
   editMessage(channelId: string, messageId: string, body: MessageContent): Promise<Message> {
@@ -196,6 +216,12 @@ export class BlyamRest {
 
   respondToInteraction(id: string, body: InteractionCallback): Promise<Interaction> {
     return this.request('POST', `/interactions/${segment(id)}/response`, { body });
+  }
+
+  createFollowup(id: string, followup: FollowupInput): Promise<Interaction> {
+    return this.request('POST', `/interactions/${segment(id)}/followups`, {
+      body: { ...followup, client_nonce: followup.client_nonce ?? randomUUID() },
+    });
   }
 
   editInteractionResponse(id: string, message: MessageContent): Promise<Interaction> {
